@@ -1,21 +1,23 @@
 <!-- src/lib/components/NavItem.svelte -->
-<script>
+<script lang="ts">
   import { page } from '$app/state';
+  import type { TreeNode } from '$lib/types'
   import NavItem from './NavItem.svelte'; // Svelte 5 components can import themselves
     const indents = ['pl-0', 'pl-4', 'pl-8', 'pl-12', 'pl-16'];
-  let { node,depth } = $props();
-  const label = node.name
+  let { node,depth }:{ node: TreeNode; depth: number } = $props();
+  const label = $derived(node.name
     .replace(/-/g, ' ')
-    .replace(/^\w/, (c) => c.toUpperCase());
+    .replace(/^\w/, (c) => c.toUpperCase()));
 
-  const isActive = page.url.pathname === node.href;
-  const isOpen = node.href && page.url.pathname.startsWith(node.href);
+  const isActive = $derived(page.url.pathname === node.href);
+  const isOpen = $derived(node.href && page.url.pathname.startsWith(node.href));
 </script>
 
 <li>
   {#if node.children.length}
-    <details open={isOpen} class={indents[depth ]}>
-      <summary>
+    <details open={isOpen} class={indents[depth ]} >
+      <summary   >
+
         {#if node.href}
           <a href={node.href} aria-current={isActive ? 'page' : undefined}>{label} </a>
         {:else}

@@ -6,7 +6,6 @@
   const modules = import.meta.glob('/src/routes/**/+page.svx');
   const tree = buildTree(Object.keys(modules));
   const depth = 0;
-  console.log(tree)
 </script>
 
 <nav class="px-4">
