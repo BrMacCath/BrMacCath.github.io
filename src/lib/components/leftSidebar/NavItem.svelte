@@ -7,6 +7,7 @@
   let { node,depth }:{ node: TreeNode; depth: number } = $props();
   const label = $derived(node.name
     .replace(/-/g, ' ')
+    .replace(/_/g, ' ')
     .replace(/^\w/, (c) => c.toUpperCase()));
 
   const isActive = $derived(page.url.pathname === node.href);
