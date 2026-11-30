@@ -3,9 +3,9 @@
 	import favicon from '$lib/assets/favicon.svg';
 	import Header from '$lib/components/header.svelte';
 	import Footer from '$lib/components/footer.svelte';
-  import LeftSidebar from '$lib/components/leftSidebar/leftSidebar.svelte';
-	let openLeftSidebar:boolean = $state(false)
-	let { children } = $props();
+  	import LeftSidebar from '$lib/components/leftSidebar/leftSidebar.svelte';
+	let openLeftSidebar:boolean = $state(false);
+	let { children,data } = $props();
 </script>
 
 <svelte:head><link rel="icon" href={favicon} /></svelte:head>
@@ -23,3 +23,8 @@
 	
 </main>
 <Footer></Footer>
+
+{#if data.posts}
+	here we are
+
+{/if}

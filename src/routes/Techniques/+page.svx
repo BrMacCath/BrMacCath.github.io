@@ -1,1 +1,11 @@
+---
+test: here too
+PST:
+    case: Here too
+---
+
+<script>
+    let {data} = $props()
+    console.log(data)
+</script>
 fdas
