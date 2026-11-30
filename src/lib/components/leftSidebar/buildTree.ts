@@ -1,6 +1,12 @@
 // src/lib/buildTree.js
+interface pathLink{
+  name:string,
+  href: string|null,
+  children: pathLink[]
+} 
+
 export function buildTree(paths) {
-  const root = { name: '', href: null, children: [] };
+  const root:pathLink = { name: '', href: null, children: [] };
 
   for (const path of paths) {
     const segments = path

@@ -17,8 +17,7 @@
 <li>
   {#if node.children.length}
     <details open={isOpen} class={indents[depth ]} >
-      <summary   >
-
+      <summary>
         {#if node.href}
           <a href={node.href} aria-current={isActive ? 'page' : undefined}>{label} </a>
         {:else}

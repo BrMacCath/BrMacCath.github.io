@@ -1,6 +1,6 @@
 <!-- src/lib/components/Sidebar.svelte -->
 <script>
-  import { buildTree } from './buildTree.js';
+  import { buildTree } from './buildTree.ts';
   import NavItem from './NavItem.svelte';
 
   const modules = import.meta.glob('/src/routes/**/+page.svx');
