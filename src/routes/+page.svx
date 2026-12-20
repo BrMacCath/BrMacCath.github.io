@@ -1,20 +1,256 @@
 ---
 title: Test
 PST:
-    case: give this a go
+  case: give this a go
 ---
 <script>
-    let {data} = $props()
-    console.log(data)
+    import * as d3 from 'd3';
+    import { untrack } from 'svelte';
+
+    let { data } = $props();
+
+    const W = 900, H = 560;
+    const color = (g) => `var(--c${g % 4})`;
+
+    // Reactive: the template shows these
+    let svgEl = $state();
+    let status = $state('');
+    let hideIsolated = $state(false);
+    let sameGroupOnly = $state(false);
+    let removeFourthElement = $state(false);
+    // Plain data and d3 objects: d3 handles the drawing, update() syncs it
+    let nodes = [], links = [], nextId = 0, selected = null;
+    let sim, node, link;
+
+    // ---------- helpers ----------
+    const linkKey = (a, b) => [a, b].sort((x, y) => x - y).join('-');
+    const idOf = (v) => (typeof v === 'object' ? v.id : v);
+    const nodeById = (id) => nodes.find((n) => n.id === id);
+    const hasLink = (a, b) =>
+        links.some((l) => linkKey(idOf(l.source), idOf(l.target)) === linkKey(a, b));
+    const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+    // Decide which links to show. Return true to keep a link.
+    const notFourthElement = (node) =>{
+      return node.id %4 ===0;
+    }
+    const linkFilter = (l) => {
+      const a = idOf(l.source);
+      const b = idOf(l.target);
+
+      if (removeFourthElement && (a % 4 === 0 || b % 4 === 0)) return false;
+
+      if (sameGroupOnly && nodeById(a).group !== nodeById(b).group) return false;
+
+      return true;
+    };
+    
+
+    // Filter links first, then drop nodes with no remaining link (if enabled).
+    // Every kept link therefore points at a kept node.
+    function visibleGraph() {
+        const ls = links.filter(linkFilter);
+        const connected = new Set(ls.flatMap((l) => [idOf(l.source), idOf(l.target)]));
+        return { ns: nodes.filter((n) => connected.has(n.id)), ls };
+    }
+
+    const say = (msg) => {
+        const { ns, ls } = visibleGraph();
+        status = `${msg} (showing ${ns.length}/${nodes.length} nodes, ${ls.length}/${links.length} links),fourth hidden ${removeFourthElement}`;
+    };
+
+    function ticked() {
+        link
+            .attr('x1', (d) => d.source.x).attr('y1', (d) => d.source.y)
+            .attr('x2', (d) => d.target.x).attr('y2', (d) => d.target.y);
+        node.attr('transform', (d) => `translate(${d.x},${d.y})`);
+    }
+
+    function drag(simulation) {
+        return d3.drag()
+            .on('start', (e, d) => {
+                if (!e.active) simulation.alphaTarget(0.3).restart();
+                d.fx = d.x; d.fy = d.y;
+            })
+            .on('drag', (e, d) => { d.fx = e.x; d.fy = e.y; })
+            .on('end', (e, d) => {
+                if (!e.active) simulation.alphaTarget(0);
+                d.fx = null; d.fy = null;
+            });
+    }
+
+    // Re-join the visible data to the drawn elements, then reheat the simulation
+    function update() {
+        const { ns, ls } = visibleGraph();
+
+        // a hidden node can't stay selected
+        if (selected !== null && !ns.some((n) => n.id === selected)) selected = null;
+
+        node = node.data(ns, (d) => d.id).join(
+            (enter) => {
+                const g = enter.append('g').attr('class', 'node')
+                    .attr('transform', (d) => `translate(${d.x || W / 2},${d.y || H / 2})`)
+                    .call(drag(sim))
+                    .on('click', (e, d) => {
+                        selected = selected === d.id ? null : d.id;
+                        update();
+                    });
+                g.append('circle').attr('r', 0).attr('fill', (d) => color(d.group))
+                    .transition().duration(400).attr('r', 15);
+                g.append('text').text((d) => d.id);
+                return g;
+            },
+            (upd) => upd,
+            (exit) => {
+                exit.select('circle').transition().duration(250).attr('r', 0);
+                exit.select('text').remove();
+                exit.transition().duration(250).remove();
+            }
+        );
+        node.classed('sel', (d) => d.id === selected);
+
+        link = link.data(ls, (d) => linkKey(idOf(d.source), idOf(d.target))).join(
+            (enter) => enter.append('line').attr('class', 'link').attr('opacity', 0)
+                .call((s) => s.transition().duration(400).attr('opacity', 1)),
+            (upd) => upd,
+            (exit) => exit.transition().duration(250).attr('opacity', 0).remove()
+        );
+
+        sim.nodes(ns);
+        sim.force('link').links(ls);
+        sim.alpha(0.7).restart();
+    }
+
+    // ---------- functions the buttons call (they change the FULL data) ----------
+    function addNode() {
+        const n = { id: nextId++, group: Math.floor(Math.random() * 4) };
+        if (nodes.length) {
+            const target = pick(nodes);
+            n.x = (target.x ?? W / 2) + (Math.random() - 0.5) * 20;
+            n.y = (target.y ?? H / 2) + (Math.random() - 0.5) * 20;
+            nodes.push(n);
+            links.push({ source: n.id, target: target.id });
+        } else {
+            nodes.push(n);
+        }
+        update();
+        say(`Added node ${n.id}`);
+    }
+
+    function addLink() {
+        const pairs = [];
+        for (let i = 0; i < nodes.length; i++)
+            for (let j = i + 1; j < nodes.length; j++)
+                if (!hasLink(nodes[i].id, nodes[j].id)) pairs.push([nodes[i].id, nodes[j].id]);
+        if (!pairs.length) return say('Every pair is already linked');
+        const [a, b] = pick(pairs);
+        links.push({ source: a, target: b });
+        update();
+        say(`Linked ${a} and ${b}`);
+    }
+
+    function removeNode() {
+        if (!nodes.length) return say('No nodes to remove');
+        const id = selected !== null && nodes.some((n) => n.id === selected)
+            ? selected
+            : pick(nodes).id;
+        nodes = nodes.filter((n) => n.id !== id);
+        links = links.filter((l) => idOf(l.source) !== id && idOf(l.target) !== id);
+        if (selected === id) selected = null;
+        update();
+        say(`Removed node ${id} and its links`);
+    }
+
+    function removeLink() {
+        if (!links.length) return say('No links to remove');
+        const l = pick(links);
+        const a = idOf(l.source), b = idOf(l.target);
+        links = links.filter((x) => x !== l);
+        update();
+        say(`Removed link ${a}–${b}`);
+    }
+
+    function reset() {
+        nodes = d3.range(8).map((i) => ({ id: i, group: i % 4 }));
+        nextId = 8;
+        selected = null;
+        links = [[0,1],[1,2],[2,3],[3,0],[3,4],[4,5],[5,6],[6,7],[7,4]]
+            .map(([s, t]) => ({ source: s, target: t }));
+        update();
+        say('Reset graph');
+    }
+
+    function filtersChanged() {
+        update();
+        say('Filter updated');
+    }
+
+    // ---------- one-time d3 setup, after the page is in the DOM ----------
+    $effect(() => {
+        if (!svgEl) return;
+
+        const svg = d3.select(svgEl);
+        const gLinks = svg.append('g');
+        const gNodes = svg.append('g');
+        node = gNodes.selectAll('.node');
+        link = gLinks.selectAll('.link');
+
+        sim = d3.forceSimulation()
+            .force('link', d3.forceLink().id((d) => d.id).distance(70))
+            .force('charge', d3.forceManyBody().strength(-220))
+            .force('center', d3.forceCenter(W / 2, H / 2))
+            .force('collide', d3.forceCollide(20))
+            .on('tick', ticked);
+
+        // untrack: reset() reads the filter flags, and we don't want the
+        // effect to re-run (and rebuild the graph) when they change
+        untrack(() => reset());
+
+        // cleanup when you leave the page
+        return () => {
+            sim.stop();
+            svg.selectAll('*').remove();
+        };
+    });
 </script>
+
 # Welcome to SvelteKit
+
 <p>Visit <a href="https://svelte.dev/docs/kit">svelte.dev/docs/kit</a> to read the documentation</p>
 
 {#each data.posts as post}
-    There is no p tag
+
+<p>There is no p tag</p>
 
 {/each}
 
-<details>
-    <summary>Test</summary>
-</details>
+<h1>Force graph with update functions</h1>
+
+<p class="lead">Each button changes the data, then calls <code>update()</code>, which re-joins the visible nodes and links and reheats the simulation. Drag nodes to move them, or click one to select it.</p>
+
+<div class="bar" role="toolbar" aria-label="Graph controls">
+<button onclick={addNode}>Add node</button>
+<button onclick={addLink}>Add link</button>
+<button onclick={removeNode}>Remove node</button>
+<button onclick={removeLink}>Remove link</button>
+<button onclick={reset}>Reset</button>
+</div>
+
+<div class="bar" role="group" aria-label="Graph filters">
+<label>
+<input type="checkbox" checked={sameGroupOnly} onchange={(e) => { sameGroupOnly = e.currentTarget.checked; filtersChanged(); }} />
+Only links within the same group
+</label>
+<label>
+<input type="checkbox" checked={hideIsolated} onchange={(e) => { hideIsolated = e.currentTarget.checked; filtersChanged(); }} />
+Hide nodes with no links
+</label>
+<label>
+<input type="checkbox" checked={removeFourthElement} onchange={(e) => { removeFourthElement = e.currentTarget.checked; filtersChanged(); }} />
+Hide every fourth node
+</label>
+</div>
+
+<div class="stage"><svg bind:this={svgEl} viewBox="0 0 900 560" role="img" aria-label="Force-directed graph"></svg></div>
+
+<div class="status" aria-live="polite">{status}</div>

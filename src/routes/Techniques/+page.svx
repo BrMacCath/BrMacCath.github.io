@@ -1,11 +1,13 @@
 ---
 test: here too
 PST:
-    case: Here too
+  case: Here too
 ---
 
 <script>
     let {data} = $props()
-    console.log(data)
+    $effect(()=>{
+        console.log(data)
+    })
 </script>
 fdas

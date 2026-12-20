@@ -1,9 +1,8 @@
-<!-- src/lib/components/NavItem.svelte -->
 <script lang="ts">
   import { page } from '$app/state';
   import type { TreeNode } from '$lib/types'
   import NavItem from './NavItem.svelte'; // Svelte 5 components can import themselves
-    const indents = ['pl-0', 'pl-4', 'pl-8', 'pl-12', 'pl-16'];
+  const indents = ['pl-0', 'pl-4', 'pl-8', 'pl-12', 'pl-16'];
   let { node,depth }:{ node: TreeNode; depth: number } = $props();
   const label = $derived(node.name
     .replace(/-/g, ' ')

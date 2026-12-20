@@ -1,1 +1,17 @@
 @import 'tailwindcss';
+
+:root {
+  --c0: #4e79a7;
+  --c1: #f28e2b;
+  --c2: #59a14f;
+  --c3: #b07aa1;
+}
+
+.link { stroke: #999; stroke-width: 1.5; }
+.node { cursor: grab; }
+.node text { fill: #fff; font-size: 11px; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.node.sel circle { stroke: #000; stroke-width: 3; }
+.stage { max-width: 900px; }
+.stage svg { width: 100%; height: auto; border: 1px solid #ccc; border-radius: 6px; }
+.bar { display: flex; gap: 0.5rem; margin: 1rem 0; flex-wrap: wrap; }
+.status { margin-top: 0.5rem; font-size: 0.9rem; }

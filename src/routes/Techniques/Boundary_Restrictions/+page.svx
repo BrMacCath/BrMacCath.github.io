@@ -1,6 +1,6 @@
 ---
 test: here
 PST:
-    case: This one too
+  case: This one too
 ---
 asdfd

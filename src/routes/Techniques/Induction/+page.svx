@@ -1,10 +1,9 @@
 ---
 test: here
 sample:
-    testing: This case
+  testing: This case
 PST: 
-    fake:
-        does this work?
+  fake: does this work?
 ---
 
 Test

@@ -1,13 +1,15 @@
 // src/lib/posts.ts
 type Meta = Record<string, any>;
 
-const all = import.meta.glob('/src/routes/**/+page.svx', {
-	query: '?metadata',
-	import: 'metadata',
-	eager: true
-}) as Record<string, Meta>;
+const modules = import.meta.glob('/src/routes/**/+page.svx', { eager: true }) as Record<
+	string,
+	{ metadata?: { PST?: Record<string, unknown> } }
+>;
 
-// '/src/routes/ind/foo/+page.svx' -> '/ind/foo'
+const all = Object.fromEntries(
+	Object.entries(modules).map(([path, mod]) => [path, mod.metadata ?? {}])
+);
+
 const toHref = (path: string) =>
 	path
 		.replace('/src/routes', '')

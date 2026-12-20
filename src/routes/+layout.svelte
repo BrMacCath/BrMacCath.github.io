@@ -20,11 +20,11 @@
 			{@render children()}
 		</div>
 	</div>
-	
 </main>
 <Footer></Footer>
 
-{#if data.posts}
-	here we are
+{#each data.posts as post}
 
-{/if}
+  <p>here we are</p>
+  
+{/each}
