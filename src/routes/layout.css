@@ -5,6 +5,9 @@
   --c1: #f28e2b;
   --c2: #59a14f;
   --c3: #b07aa1;
+  --friend: #b07aa1;
+  --coworker: #59a14f;
+  --acquaintance: #4e79a7 
 }
 
 .link { stroke: #999; stroke-width: 1.5; }

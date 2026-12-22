@@ -8,20 +8,19 @@ PST:
     import { untrack } from 'svelte';
 
     let { data } = $props();
-
+    const relationColor = (r) => `var(--${r})`;
     const W = 900, H = 560;
     const color = (g) => `var(--c${g % 4})`;
-
+    const SEG = 6; // stripe length in px
     // Reactive: the template shows these
     let svgEl = $state();
     let status = $state('');
-    let hideIsolated = $state(false);
-    let sameGroupOnly = $state(false);
     let removeFourthElement = $state(false);
     // Plain data and d3 objects: d3 handles the drawing, update() syncs it
     let nodes = [], links = [], nextId = 0, selected = null;
     let sim, node, link;
-
+    let gLinks, gNodes;
+    let showAcquaintances = $state(true);
     // ---------- helpers ----------
     const linkKey = (a, b) => [a, b].sort((x, y) => x - y).join('-');
     const idOf = (v) => (typeof v === 'object' ? v.id : v);
@@ -39,8 +38,6 @@ PST:
       const b = idOf(l.target);
 
       if (removeFourthElement && (a % 4 === 0 || b % 4 === 0)) return false;
-
-      if (sameGroupOnly && nodeById(a).group !== nodeById(b).group) return false;
 
       return true;
     };
@@ -60,9 +57,11 @@ PST:
     };
 
     function ticked() {
-        link
-            .attr('x1', (d) => d.source.x).attr('y1', (d) => d.source.y)
-            .attr('x2', (d) => d.target.x).attr('y2', (d) => d.target.y);
+        link.each(function (d) {
+        d3.select(this).selectAll('line')
+            .attr('x1', d.source.x).attr('y1', d.source.y)
+            .attr('x2', d.target.x).attr('y2', d.target.y);
+    });
         node.attr('transform', (d) => `translate(${d.x},${d.y})`);
     }
 
@@ -110,72 +109,58 @@ PST:
         node.classed('sel', (d) => d.id === selected);
 
         link = link.data(ls, (d) => linkKey(idOf(d.source), idOf(d.target))).join(
-            (enter) => enter.append('line').attr('class', 'link').attr('opacity', 0)
-                .call((s) => s.transition().duration(400).attr('opacity', 1)),
-            (upd) => upd,
-            (exit) => exit.transition().duration(250).attr('opacity', 0).remove()
-        );
+          (enter) => enter.append('g').attr('class', 'link').attr('opacity', 0)
+              .call((s) => s.transition().duration(400).attr('opacity', 1)),
+          (upd) => upd,
+          (exit) => exit.transition().duration(250).attr('opacity', 0).remove()
+      );
+
+        
+        link.each(function (d) {
+          const rels = (d.relations ?? ['coworker'])
+              .filter((r) => showAcquaintances || r !== 'acquaintance');
+
+          const a = idOf(d.source);
+          const b = idOf(d.target);
+          if(d.relations){
+            const n = rels.length;
+            d3.select(this)
+              .selectAll('line')
+              .data(rels)
+              .join('line')
+              .attr('stroke', (r) =>relationColor(r))
+              .attr("stroke-width", 2)
+              // paint SEG, skip SEG*(n-1) so the other colors fill the gaps
+              .attr("stroke-dasharray", n > 1 ? `${SEG} ${SEG * (n - 1)}` : null)
+              .attr("stroke-dashoffset", (r, i) => -i * SEG);
+          }
+          else{
+            let check = a %4 ==0 && b %4==0;
+
+            d3.select(this)
+                .selectAll('line')
+                .data(rels)
+                .join('line')
+                .attr('stroke', (r, i) => check ? 'red' : 'blue')
+        }
+        });
 
         sim.nodes(ns);
         sim.force('link').links(ls);
         sim.alpha(0.7).restart();
     }
 
-    // ---------- functions the buttons call (they change the FULL data) ----------
-    function addNode() {
-        const n = { id: nextId++, group: Math.floor(Math.random() * 4) };
-        if (nodes.length) {
-            const target = pick(nodes);
-            n.x = (target.x ?? W / 2) + (Math.random() - 0.5) * 20;
-            n.y = (target.y ?? H / 2) + (Math.random() - 0.5) * 20;
-            nodes.push(n);
-            links.push({ source: n.id, target: target.id });
-        } else {
-            nodes.push(n);
-        }
-        update();
-        say(`Added node ${n.id}`);
-    }
-
-    function addLink() {
-        const pairs = [];
-        for (let i = 0; i < nodes.length; i++)
-            for (let j = i + 1; j < nodes.length; j++)
-                if (!hasLink(nodes[i].id, nodes[j].id)) pairs.push([nodes[i].id, nodes[j].id]);
-        if (!pairs.length) return say('Every pair is already linked');
-        const [a, b] = pick(pairs);
-        links.push({ source: a, target: b });
-        update();
-        say(`Linked ${a} and ${b}`);
-    }
-
-    function removeNode() {
-        if (!nodes.length) return say('No nodes to remove');
-        const id = selected !== null && nodes.some((n) => n.id === selected)
-            ? selected
-            : pick(nodes).id;
-        nodes = nodes.filter((n) => n.id !== id);
-        links = links.filter((l) => idOf(l.source) !== id && idOf(l.target) !== id);
-        if (selected === id) selected = null;
-        update();
-        say(`Removed node ${id} and its links`);
-    }
-
-    function removeLink() {
-        if (!links.length) return say('No links to remove');
-        const l = pick(links);
-        const a = idOf(l.source), b = idOf(l.target);
-        links = links.filter((x) => x !== l);
-        update();
-        say(`Removed link ${a}–${b}`);
-    }
 
     function reset() {
         nodes = d3.range(8).map((i) => ({ id: i, group: i % 4 }));
         nextId = 8;
         selected = null;
-        links = [[0,1],[1,2],[2,3],[3,0],[3,4],[4,5],[5,6],[6,7],[7,4]]
-            .map(([s, t]) => ({ source: s, target: t }));
+        links = [[0,1],[0,4],[1,2],[2,3],[3,0],[3,4],[4,5],[5,6],[6,7],[7,4]]
+          .map(([s, t]) => ({
+              source: s,
+              target: t,
+              relations: (s + t) % 4 === 3 ? ['friend', 'coworker', 'acquaintance']  : ['coworker']
+          }));
         update();
         say('Reset graph');
     }
@@ -185,7 +170,6 @@ PST:
         say('Filter updated');
     }
 
-    // ---------- one-time d3 setup, after the page is in the DOM ----------
     $effect(() => {
         if (!svgEl) return;
 
@@ -229,25 +213,19 @@ PST:
 <p class="lead">Each button changes the data, then calls <code>update()</code>, which re-joins the visible nodes and links and reheats the simulation. Drag nodes to move them, or click one to select it.</p>
 
 <div class="bar" role="toolbar" aria-label="Graph controls">
-<button onclick={addNode}>Add node</button>
-<button onclick={addLink}>Add link</button>
-<button onclick={removeNode}>Remove node</button>
-<button onclick={removeLink}>Remove link</button>
+
 <button onclick={reset}>Reset</button>
 </div>
 
 <div class="bar" role="group" aria-label="Graph filters">
-<label>
-<input type="checkbox" checked={sameGroupOnly} onchange={(e) => { sameGroupOnly = e.currentTarget.checked; filtersChanged(); }} />
-Only links within the same group
-</label>
-<label>
-<input type="checkbox" checked={hideIsolated} onchange={(e) => { hideIsolated = e.currentTarget.checked; filtersChanged(); }} />
-Hide nodes with no links
-</label>
+
 <label>
 <input type="checkbox" checked={removeFourthElement} onchange={(e) => { removeFourthElement = e.currentTarget.checked; filtersChanged(); }} />
 Hide every fourth node
+</label>
+<label>
+<input type="checkbox" bind:checked={showAcquaintances} onchange={filtersChanged} />
+Show Acquaintances
 </label>
 </div>
 
